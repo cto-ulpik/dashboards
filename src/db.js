@@ -26,6 +26,7 @@ const CATALOGS = {
       { id: 'finanzas', label: 'Finanzas' },
       { id: 'experiencia-cliente', label: 'Experiencia del cliente' },
       { id: 'cursos', label: 'Cursos' },
+      { id: 'tecnologia', label: 'Tecnología' },
     ],
     reports: [
       { id: 'reporte-comercial', label: 'Reporte Comercial', area: 'comercial' },
@@ -35,6 +36,7 @@ const CATALOGS = {
       { id: 'sat-fin-tramite', label: 'Sat. Fin de trámite', area: 'experiencia-cliente' },
       { id: 'sat-ulpik-priv', label: 'Sat. Ulpik PRIV', area: 'experiencia-cliente' },
       { id: 'evento', label: 'Evento / Curso', area: 'cursos', needsEventName: true },
+      { id: 'pagina-web', label: 'Página web', area: 'tecnologia' },
     ],
   },
   [MQI_CATEGORY]: {
