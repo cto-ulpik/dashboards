@@ -86,7 +86,7 @@ function validateMeta({ title, subtitle, tags, category }) {
   if (!subtitle || !String(subtitle).trim()) errors.push('El subtítulo es obligatorio');
   if (!tags || !String(tags).trim()) errors.push('Las etiquetas son obligatorias');
   if (!normalizeCategory(category)) {
-    errors.push('La clasificación es obligatoria (Comité Ulpik, Comité MQI o Herramientas)');
+    errors.push('La clasificación es obligatoria (Comité Ulpik, Comité MQI, ED o Herramientas)');
   }
   return errors;
 }
@@ -298,7 +298,7 @@ router.put('/dashboards/:id', (req, res, next) => {
     if (!errors.length && hasCatalog(meta.category)) {
       const duplicate = findReportDuplicate({ ...meta, excludeId: existing.id });
       if (duplicate) {
-        errors.push(`Ya existe «${duplicate.title}». Elige otro mes o edita ese dashboard`);
+        errors.push(`Ya existe «${duplicate.title}». Cambia los datos o edita ese dashboard`);
       }
     }
 
@@ -336,7 +336,7 @@ router.patch('/dashboards/:id/category', (req, res) => {
     const category = normalizeCategory(req.body?.category);
     if (!category) {
       return res.status(400).json({
-        error: 'La clasificación es obligatoria (Comité Ulpik, Comité MQI o Herramientas)',
+        error: 'La clasificación es obligatoria (Comité Ulpik, Comité MQI, ED o Herramientas)',
       });
     }
 
@@ -346,7 +346,7 @@ router.patch('/dashboards/:id/category', (req, res) => {
 
     if (hasCatalog(category)) {
       return res.status(400).json({
-        error: `Para pasarlo a ${categoryLabel(category)}, pulsa Editar y elige el reporte y el mes`,
+        error: `Para pasarlo a ${categoryLabel(category)}, pulsa Editar y completa sus datos`,
       });
     }
 

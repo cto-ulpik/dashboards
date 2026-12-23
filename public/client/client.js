@@ -35,6 +35,11 @@
       description: 'Informes y seguimiento del comité MQI.',
       markClass: 'is-mqi',
     },
+    educacion: {
+      description: 'Dashboards de Educación: cada curso con su año.',
+      markClass: 'is-ed',
+      reportsSubtitle: 'Cada curso muestra su último año. Si se repite, elige otro año para ver el historial.',
+    },
     herramientas: {
       description: 'Utilidades y paneles operativos.',
       markClass: 'is-tools',
@@ -69,6 +74,7 @@
   let categories = [
     { id: 'comite-ulpik', label: 'Comité Ulpik' },
     { id: 'comite-mqi', label: 'Comité MQI' },
+    { id: 'educacion', label: 'ED' },
     { id: 'herramientas', label: 'Herramientas' },
   ];
   let catalogs = {};
@@ -100,6 +106,7 @@
   }
 
   function periodLabel(period) {
+    if (/^\d{4}$/.test(String(period || ''))) return String(period);
     const [year, month] = String(period || '').split('-');
     return MONTHS[Number(month) - 1] ? `${MONTHS[Number(month) - 1]} ${year}` : '';
   }
@@ -226,6 +233,14 @@
     return areas;
   }
 
+  // Catálogo con una sola área (ED): se salta el paso de elegir área.
+  function singleAreaId(categoryId) {
+    const areas = catalogs[categoryId]?.areas || [];
+    if (areas.length !== 1) return null;
+    const hasUnassigned = dashboards.some((d) => d.category === categoryId && !d.reportType);
+    return hasUnassigned ? null : areas[0].id;
+  }
+
   function categoryName(categoryId) {
     return categories.find((c) => c.id === categoryId)?.label || 'Categoría';
   }
@@ -291,6 +306,11 @@
     activeCategory = category.id;
     activeArea = null;
 
+    if (catalogs[category.id] && singleAreaId(category.id)) {
+      openArea(category.id, singleAreaId(category.id));
+      return;
+    }
+
     if (catalogs[category.id]) {
       areasTitle.textContent = category.label;
       showView(areasView);
@@ -317,12 +337,16 @@
     }
 
     activeArea = area.id;
-    reportsTitle.textContent = area.owner ? `${area.label} · ${area.owner}` : area.label;
-    btnBackAreas.textContent = `← ${categoryName(categoryId)}`;
+    const single = singleAreaId(categoryId) === area.id;
+    reportsTitle.textContent = single
+      ? categoryName(categoryId)
+      : area.owner ? `${area.label} · ${area.owner}` : area.label;
+    btnBackAreas.textContent = single ? '← Categorías' : `← ${categoryName(categoryId)}`;
     reportsSubtitle.textContent =
       area.id === UNASSIGNED_AREA
         ? 'Dashboards del comité que aún no tienen reporte ni mes. Asígnalos desde Administración.'
-        : 'Cada reporte muestra el último mes. Elige otro mes para ver el historial.';
+        : CATEGORY_META[categoryId]?.reportsSubtitle ||
+          'Cada reporte muestra el último mes. Elige otro mes para ver el historial.';
     showView(reportsView);
     setQueryParams({ category: categoryId, area: area.id });
     renderReports();
@@ -387,11 +411,17 @@
     const series = buildSeries(activeArea);
 
     if (!series.length) {
-      reportList.innerHTML = '<div class="list-empty">Todavía no hay reportes en esta área.</div>';
+      reportList.innerHTML = activeCatalog().periodType === 'year'
+        ? '<div class="list-empty">Todavía no hay cursos. Súbelos desde Administración eligiendo ED.</div>'
+        : '<div class="list-empty">Todavía no hay reportes en esta área.</div>';
       return;
     }
 
     const expected = expectedPeriod();
+    const yearly = activeCatalog().periodType === 'year';
+    const periodWord = yearly ? 'Año' : 'Mes';
+    document.getElementById('reports-head-name').textContent = yearly ? 'Curso' : 'Reporte';
+    document.getElementById('reports-head-period').textContent = `${periodWord} · Acción`;
 
     reportList.innerHTML = series
       .map((s) => {
@@ -422,7 +452,7 @@
         const picker =
           months > 1
             ? `
-              <select class="period-select" data-action="period" aria-label="Mes de ${escapeHtml(s.label)}">
+              <select class="period-select" data-action="period" aria-label="${periodWord} de ${escapeHtml(s.label)}">
                 ${s.entries
                   .map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.periodLabel)}</option>`)
                   .join('')}
@@ -559,7 +589,10 @@
     btn.addEventListener('click', showCategories);
   });
   document.querySelectorAll('[data-back="areas"]').forEach((btn) => {
-    btn.addEventListener('click', () => openCategory(activeCategory));
+    btn.addEventListener('click', () => {
+      if (singleAreaId(activeCategory)) showCategories();
+      else openCategory(activeCategory);
+    });
   });
 
   async function init() {

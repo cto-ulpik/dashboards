@@ -31,6 +31,9 @@
   const periodMonthInput = document.getElementById('period-month');
   const periodYearInput = document.getElementById('period-year');
   const eventNameInput = document.getElementById('event-name');
+  const eventNameLabel = document.getElementById('event-name-label');
+  const periodLabelEl = document.getElementById('period-label');
+  const periodHint = document.getElementById('period-hint');
   const replaceModal = document.getElementById('replace-modal');
   const replaceMessage = document.getElementById('replace-message');
   const btnCancelReplace = document.getElementById('btn-cancel-replace');
@@ -40,7 +43,7 @@
     'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
     'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
   ];
-  const FIRST_YEAR = 2025;
+  const FIRST_YEAR = 2020;
 
   let previewUrl = null;
   let pendingDeleteId = null;
@@ -184,12 +187,26 @@
       reportTypeInput.value = '';
       fillReportSelect();
     }
-    const structured = Boolean(formCatalog());
+    const catalog = formCatalog();
+    const structured = Boolean(catalog);
+    // Con un solo reporte posible (ED) se elige solo y no se muestra el selector.
+    const singleReport = catalog?.reports.length === 1;
+    if (singleReport) reportTypeInput.value = catalog.reports[0].id;
+    const yearly = catalog?.periodType === 'year';
     const report = selectedReport();
     form.querySelectorAll('[data-fields="report"]').forEach((el) => { el.hidden = !structured; });
+    form.querySelectorAll('[data-report-select]').forEach((el) => { el.hidden = !structured || singleReport; });
     form.querySelectorAll('[data-fields="report-event"]').forEach((el) => {
       el.hidden = !structured || !report?.needsEventName;
     });
+    periodMonthInput.hidden = yearly;
+    periodLabelEl.textContent = yearly ? 'Año *' : 'Mes del reporte *';
+    periodLabelEl.htmlFor = yearly ? 'period-year' : 'period-month';
+    periodHint.textContent = yearly
+      ? 'Solo puede haber un dashboard por curso y año.'
+      : 'Solo puede haber un reporte por mes.';
+    eventNameLabel.textContent = `${report?.eventLabel || 'Nombre del evento'} *`;
+    eventNameInput.placeholder = report?.eventLabel ? 'Ej. De Shunsho a Crack' : 'Ej. Masterclass Claude 2.0';
     form.querySelectorAll('[data-fields="generic"]').forEach((el) => { el.hidden = structured; });
     reportAreaHint.textContent = report
       ? `Se guardará en el área: ${areaLabel(report.area)}.`
@@ -199,6 +216,7 @@
   function periodValue() {
     const month = periodMonthInput.value;
     const year = periodYearInput.value;
+    if (formCatalog()?.periodType === 'year') return year || '';
     return month && year ? `${year}-${month}` : '';
   }
 
@@ -256,7 +274,7 @@
     if (dashboard.period) {
       const [year, month] = dashboard.period.split('-');
       periodYearInput.value = year;
-      periodMonthInput.value = month;
+      periodMonthInput.value = month || '';
     }
     eventNameInput.value = dashboard.eventName || '';
     syncCategoryFields();
@@ -351,6 +369,7 @@
                 <select id="category-${escapeHtml(d.id)}" data-action="category" data-id="${escapeHtml(d.id)}">
                   <option value="comite-ulpik"${d.category === 'comite-ulpik' ? ' selected' : ''}>Comité Ulpik</option>
                   <option value="comite-mqi"${d.category === 'comite-mqi' ? ' selected' : ''}>Comité MQI</option>
+                  <option value="educacion"${d.category === 'educacion' ? ' selected' : ''}>ED</option>
                   <option value="herramientas"${d.category === 'herramientas' ? ' selected' : ''}>Herramientas</option>
                 </select>
               </div>
@@ -436,11 +455,11 @@
         return null;
       }
       if (!period) {
-        showToast('Elige el mes y el año del reporte', 'error');
+        showToast(formCatalog().periodType === 'year' ? 'Elige el año' : 'Elige el mes y el año del reporte', 'error');
         return null;
       }
       if (report.needsEventName && !eventName) {
-        showToast('Escribe el nombre del evento', 'error');
+        showToast(`Escribe el ${(report.eventLabel || 'nombre del evento').toLowerCase()}`, 'error');
         return null;
       }
       Object.assign(fields, { reportType: report.id, period, eventName });

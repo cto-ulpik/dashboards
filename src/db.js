@@ -8,6 +8,7 @@ const dbPath = path.join(dataDir, 'dashboards.db');
 const CATEGORIES = [
   { id: 'comite-ulpik', label: 'Comité Ulpik' },
   { id: 'comite-mqi', label: 'Comité MQI' },
+  { id: 'educacion', label: 'ED' },
   { id: 'herramientas', label: 'Herramientas' },
 ];
 
@@ -18,6 +19,7 @@ const DEFAULT_CATEGORY = 'comite-ulpik';
 // agrupado por área. Las clasificaciones sin catálogo siguen siendo una lista libre.
 const ULPIK_CATEGORY = 'comite-ulpik';
 const MQI_CATEGORY = 'comite-mqi';
+const ED_CATEGORY = 'educacion';
 
 const CATALOGS = {
   [ULPIK_CATEGORY]: {
@@ -57,6 +59,21 @@ const CATALOGS = {
       { id: 'pagina-web', label: 'Página web', area: 'tecnologia' },
     ],
   },
+  // ED (Educación): un dashboard por curso y año. periodType 'year' => periodo YYYY.
+  [ED_CATEGORY]: {
+    periodType: 'year',
+    areas: [{ id: 'cursos', label: 'Educación' }],
+    reports: [
+      {
+        id: 'curso',
+        label: 'Curso',
+        area: 'cursos',
+        needsEventName: true,
+        eventLabel: 'Nombre del curso',
+        eventKind: 'Curso',
+      },
+    ],
+  },
 };
 
 const MONTHS_ES = [
@@ -65,6 +82,15 @@ const MONTHS_ES = [
 ];
 
 const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const YEAR_RE = /^\d{4}$/;
+
+function isYearly(category) {
+  return CATALOGS[category]?.periodType === 'year';
+}
+
+function periodRegex(category) {
+  return isYearly(category) ? YEAR_RE : PERIOD_RE;
+}
 
 if (!fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true });
@@ -164,6 +190,7 @@ function areaLabel(category, areaId) {
 }
 
 function periodLabel(period) {
+  if (YEAR_RE.test(String(period || ''))) return String(period);
   if (!PERIOD_RE.test(String(period || ''))) return '';
   const [year, month] = period.split('-');
   return `${MONTHS_ES[Number(month) - 1]} ${year}`;
@@ -176,15 +203,19 @@ function normalizeReportFields(category, { reportType, period, eventName } = {})
   const normalizedPeriod = String(period || '').trim();
   const normalizedEvent = String(eventName || '').trim().replace(/\s+/g, ' ');
 
+  const periodOk = periodRegex(category).test(normalizedPeriod);
+
   if (!report) errors.push('Elige el reporte');
-  if (!PERIOD_RE.test(normalizedPeriod)) errors.push('Elige el mes y el año del reporte');
-  if (report?.needsEventName && !normalizedEvent) errors.push('Escribe el nombre del evento');
+  if (!periodOk) errors.push(isYearly(category) ? 'Elige el año' : 'Elige el mes y el año del reporte');
+  if (report?.needsEventName && !normalizedEvent) {
+    errors.push(`Escribe el ${(report.eventLabel || 'nombre del evento').toLowerCase()}`);
+  }
 
   return {
     errors,
     value: {
       reportType: report?.id || null,
-      period: PERIOD_RE.test(normalizedPeriod) ? normalizedPeriod : null,
+      period: periodOk ? normalizedPeriod : null,
       eventName: report?.needsEventName ? normalizedEvent.slice(0, 120) : null,
     },
   };
@@ -198,8 +229,8 @@ function buildReportMeta(category, { reportType, period, eventName }) {
   const name = report.needsEventName ? eventName : report.label;
   return {
     title: `${name} · ${when}`,
-    subtitle: report.needsEventName ? `${area} · Evento` : `${area} · ${report.label}`,
-    tags: [area, report.needsEventName ? 'evento' : report.label, period],
+    subtitle: report.needsEventName ? `${area} · ${report.eventKind || 'Evento'}` : `${area} · ${report.label}`,
+    tags: [area, report.needsEventName ? (report.eventKind || 'evento') : report.label, period],
   };
 }
 
@@ -442,6 +473,7 @@ module.exports = {
   DEFAULT_CATEGORY,
   ULPIK_CATEGORY,
   MQI_CATEGORY,
+  ED_CATEGORY,
   CATALOGS,
   hasCatalog,
   normalizeCategory,

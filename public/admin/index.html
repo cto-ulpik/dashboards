@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/theme/neo.min.css" />
   <link rel="icon" type="image/png" href="/ulpik5.png" />
   <link rel="stylesheet" href="/css/shared.css?v=9" />
-  <link rel="stylesheet" href="/admin/admin.css?v=10" />
+  <link rel="stylesheet" href="/admin/admin.css?v=11" />
 </head>
 <body>
   <div class="app-shell">
@@ -59,11 +59,12 @@
                 <option value="">Selecciona una clasificación</option>
                 <option value="comite-ulpik">Comité Ulpik</option>
                 <option value="comite-mqi">Comité MQI</option>
+                <option value="educacion">ED</option>
                 <option value="herramientas">Herramientas</option>
               </select>
             </div>
 
-            <div class="field" data-fields="report" hidden>
+            <div class="field" data-fields="report" data-report-select hidden>
               <label for="report-type">Reporte *</label>
               <select id="report-type" name="reportType">
                 <option value="">Selecciona el reporte</option>
@@ -72,18 +73,18 @@
             </div>
 
             <div class="field" data-fields="report" hidden>
-              <label for="period-month">Mes del reporte *</label>
+              <label for="period-month" id="period-label">Mes del reporte *</label>
               <div class="period-inputs">
                 <select id="period-month" name="periodMonth" aria-label="Mes">
                   <option value="">Mes</option>
                 </select>
                 <select id="period-year" name="periodYear" aria-label="Año"></select>
               </div>
-              <p class="hint">Solo puede haber un reporte por mes.</p>
+              <p class="hint" id="period-hint">Solo puede haber un reporte por mes.</p>
             </div>
 
             <div class="field field-full" data-fields="report-event" hidden>
-              <label for="event-name">Nombre del evento *</label>
+              <label for="event-name" id="event-name-label">Nombre del evento *</label>
               <input id="event-name" name="eventName" type="text" maxlength="120" placeholder="Ej. Masterclass Claude 2.0" />
             </div>
 
@@ -199,6 +200,6 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/htmlmixed/htmlmixed.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/addon/edit/closetag.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/addon/edit/matchbrackets.min.js"></script>
-  <script src="/admin/admin.js?v=10"></script>
+  <script src="/admin/admin.js?v=11"></script>
 </body>
 </html>
