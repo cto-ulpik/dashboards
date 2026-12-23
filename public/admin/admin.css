@@ -40,6 +40,11 @@
   gap: 0.5rem;
 }
 
+/* Solo año (ED): el selector de año ocupa todo el ancho. */
+.period-inputs:has(> select[hidden]) {
+  grid-template-columns: 1fr;
+}
+
 .tag-period {
   background: #eef2ff;
   color: #3730a3;

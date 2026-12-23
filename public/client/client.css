@@ -4,6 +4,13 @@
   gap: 1.1rem;
 }
 
+/* 4 categorías: cuadrícula de 2 x 2 en pantallas anchas. */
+@media (min-width: 901px) {
+  #category-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .category-card {
   appearance: none;
   display: flex;
@@ -49,6 +56,10 @@
 
 .category-mark.is-mqi {
   background: linear-gradient(145deg, #0f3d5c, #38bdf8);
+}
+
+.category-mark.is-ed {
+  background: linear-gradient(145deg, #7c2d12, #fb923c);
 }
 
 .category-mark.is-tools {
