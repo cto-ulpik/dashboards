@@ -102,6 +102,7 @@ REGLAS DE EXAMEN DE FORMA — REGISTRO DE SIGNOS DISTINTIVOS EN ECUADOR (SENADI)
 
 9. CERTIFICADO DE DESCUENTO:
    - El nombre del beneficiario que consta en el certificado de descuento debe coincidir EXACTAMENTE con el nombre/razón social del solicitante declarado en el formulario. Si la empresa cambió de denominación societaria y el certificado quedó con el nombre anterior, el certificado no es válido para ese trámite y se debe completar el pago de la diferencia de la tasa (caso real: VIDASUA — certificado a nombre de la razón social anterior).
+   - El certificado también debe tener el MISMO RUC o cédula del solicitante y estar vigente (caso real: FIXCLIK — certificado que no correspondía exactamente al solicitante).
    - Beneficiarios válidos: MIPYMES, investigadores independientes, instituciones de educación superior, entidades del sector público, pequeño/mediano agricultor y organizaciones campesinas de producción agropecuaria, empresas de economía popular y solidaria, artesanos.
    - El descuento cubre el 50% de la tasa total de $208,00 (queda en $104,00).
 

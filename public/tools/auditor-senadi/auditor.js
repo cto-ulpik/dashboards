@@ -7,6 +7,9 @@
   const IMPORT_DONE_KEY = 'senadi:import-done';
   // Un PDF con menos texto que esto probablemente es un escaneo o una imagen.
   const MIN_FORM_TEXT = 80;
+  // Límites para enviar los PDF completos (el servidor acepta hasta ~20 MB por consulta).
+  const MAX_PDF_BYTES = 5 * 1024 * 1024;
+  const MAX_PAYLOAD_CHARS = 16 * 1024 * 1024;
 
   const $ = (id) => document.getElementById(id);
 
@@ -37,7 +40,12 @@
       headers: options.body ? { 'Content-Type': 'application/json' } : undefined,
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+    if (!res.ok) {
+      const err = new Error(data.error || `Error ${res.status}`);
+      err.status = res.status;
+      err.data = data;
+      throw err;
+    }
     return data;
   }
 
@@ -129,10 +137,24 @@
         logo = { mediaType: files.logo.type || 'image/png', data: await fileToBase64(files.logo) };
       }
 
+      // Los PDF completos van a la IA para que vea el documento tal cual (no solo su texto).
+      // Si pesan demasiado, se envía solo el texto extraído.
+      loadingTxt.textContent = 'Preparando los documentos…';
+      const pdfs = {};
+      let presupuesto = MAX_PAYLOAD_CHARS - (logo ? logo.data.length : 0);
+      for (const key of ['formulario', 'nombramiento', 'descuento']) {
+        const f = files[key];
+        if (!f || f.size > MAX_PDF_BYTES) continue;
+        const data = await fileToBase64(f);
+        if (data.length > presupuesto) continue;
+        pdfs[key] = data;
+        presupuesto -= data.length;
+      }
+
       loadingTxt.textContent = 'Auditando el trámite con la base de observaciones del equipo…';
       const json = await api('/auditar', {
         method: 'POST',
-        body: JSON.stringify({ textoFormulario, textoDescuento, textoNombramiento, logo }),
+        body: JSON.stringify({ textoFormulario, textoDescuento, textoNombramiento, logo, pdfs }),
       });
       renderResultado(json);
     } catch (e) {
@@ -143,25 +165,108 @@
     }
   });
 
-  function renderResultado(json) {
-    let html = '';
+  // ---------- Resultado: semáforo + solo lo que hay que hacer ----------
+  const CONTROL_TITULOS = {
+    denominacion: 'Denominación',
+    descripcion: 'Descripción del signo',
+    colores: 'Colores reivindicados',
+    lema: 'Lema o frase del logo',
+    clase: 'Clase y tipo de signo',
+    niza: 'Productos y servicios (Niza)',
+    etiqueta: 'Etiqueta',
+    representante: 'Nombramiento del representante',
+    poder: 'Poder',
+    descuento: 'Certificado de descuento',
+  };
+  let textosParaCopiar = [];
+
+  // Acepta el formato nuevo (checks) y el anterior (alertas con confianza).
+  function checksDe(json) {
+    if (Array.isArray(json.checks)) return json.checks;
+    return (json.alertas || []).map((a) => ({
+      id: 'otro',
+      titulo: a.campo || 'Campo',
+      estado: a.confianza !== undefined && a.confianza < 95 ? 'verificar' : 'corregir',
+      motivo: a.problema || '',
+      textoCorregido: a.correccion || '',
+    }));
+  }
+
+  function tituloCheck(c) {
+    return (c.id !== 'otro' && CONTROL_TITULOS[c.id]) || c.titulo || 'Otro';
+  }
+
+  function veredictoHtml(json, checks) {
+    const resumen = escapeHtml(json.resumen || '');
     if (json.veredicto === 'NO_AUDITABLE') {
-      html += `<div class="veredicto-na"><div class="vtitle">✗ No se puede auditar</div><div class="vsub">${escapeHtml(json.resumen || 'El archivo no parece un formulario de solicitud del SENADI.')} Revisa que hayas subido el formulario correcto.</div></div>`;
-    } else if (json.veredicto === 'OK') {
-      html += `<div class="veredicto-ok"><div class="vtitle">✓ OK para subir</div><div class="vsub">${escapeHtml(json.resumen || 'No se detectaron elementos que generen observación de forma.')}</div></div>`;
-    } else {
-      html += `<div class="veredicto-obs"><div class="vtitle">⚠ Hay que corregir antes de subir</div><div class="vsub">${escapeHtml(json.resumen || '')}</div></div>`;
+      return `<div class="veredicto-na"><div class="vtitle">✗ No se puede auditar</div><div class="vsub">${resumen || 'El archivo no parece un formulario de solicitud del SENADI.'} Revisa que hayas subido el formulario correcto.</div></div>`;
     }
-    (json.alertas || []).forEach((a) => {
-      const duda = a.confianza !== undefined && a.confianza < 95;
-      html += `<div class="alerta ${duda ? 'duda' : ''}">
-        <div class="campo">${escapeHtml(a.campo || 'Campo')} ${duda ? '<span class="badge">Verificar manualmente</span>' : ''}</div>
-        <div class="problema">${escapeHtml(a.problema || '')}</div>
-        <div class="correccion"><b>Corrección sugerida:</b> ${escapeHtml(a.correccion || '')}</div>
-      </div>`;
-    });
+    const nCorregir = checks.filter((c) => c.estado === 'corregir').length;
+    const nVerificar = checks.filter((c) => c.estado === 'verificar').length;
+    if (nCorregir || json.veredicto === 'CORREGIR' || json.veredicto === 'CON_OBSERVACIONES') {
+      return `<div class="veredicto-obs"><div class="vtitle">🔴 Corregir antes de enviar</div><div class="vsub">${nCorregir} ${nCorregir === 1 ? 'cosa por corregir' : 'cosas por corregir'}${nVerificar ? ` · ${nVerificar} por revisar a mano` : ''}. ${resumen}</div></div>`;
+    }
+    if (nVerificar || json.veredicto === 'REVISAR') {
+      return `<div class="veredicto-amarillo"><div class="vtitle">🟡 Revisar a mano</div><div class="vsub">No hay errores claros, pero ${nVerificar} ${nVerificar === 1 ? 'punto necesita' : 'puntos necesitan'} revisión. ${resumen}</div></div>`;
+    }
+    return `<div class="veredicto-ok"><div class="vtitle">🟢 Listo para enviar</div><div class="vsub">${resumen || 'No se detectaron elementos que generen observación de forma.'}</div></div>`;
+  }
+
+  function filaPlegada(c, icono) {
+    return `<div class="fold-row"><span class="fold-ico">${icono}</span><b>${escapeHtml(tituloCheck(c))}:</b> ${escapeHtml(c.motivo || '')}</div>`;
+  }
+
+  function plegado(titulo, items, icono, abierto) {
+    if (!items.length) return '';
+    return `<details class="fold"${abierto ? ' open' : ''}><summary>${titulo} (${items.length})</summary>${items.map((c) => filaPlegada(c, icono)).join('')}</details>`;
+  }
+
+  function renderResultado(json) {
+    const checks = checksDe(json);
+    textosParaCopiar = [];
+    let html = veredictoHtml(json, checks);
+
+    if (json.veredicto !== 'NO_AUDITABLE') {
+      const corregir = checks.filter((c) => c.estado === 'corregir');
+      const verificar = checks.filter((c) => c.estado === 'verificar');
+      const ok = checks.filter((c) => c.estado === 'ok');
+      const na = checks.filter((c) => c.estado === 'na');
+
+      corregir.forEach((c) => {
+        const texto = String(c.textoCorregido || '').trim();
+        let nuevo = '';
+        if (texto) {
+          const idx = textosParaCopiar.push(texto) - 1;
+          nuevo = `<div class="fix-new"><span>Debe quedar así</span><pre>${escapeHtml(texto)}</pre>
+            <button type="button" class="secondary btn-copy" data-copy="${idx}">Copiar</button></div>`;
+        }
+        html += `<div class="fix">
+          <div class="fix-head">${escapeHtml(tituloCheck(c))}</div>
+          <div class="fix-why">${escapeHtml(c.motivo || '')}</div>
+          ${nuevo}
+        </div>`;
+      });
+
+      // Lo dudoso se abre solo si no hay nada que corregir (entonces es lo importante).
+      html += plegado('🟡 Revisar a mano', verificar, '🟡', !corregir.length);
+      html += plegado('🟢 En regla', ok, '🟢', false);
+      html += plegado('No aplica a este trámite', na, '—', false);
+    }
     $('resultado-auditoria').innerHTML = html;
   }
+
+  $('resultado-auditoria').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-copy]');
+    if (!btn) return;
+    const texto = textosParaCopiar[Number(btn.dataset.copy)] || '';
+    try {
+      await navigator.clipboard.writeText(texto);
+      btn.textContent = 'Copiado ✓';
+    } catch {
+      btn.textContent = 'No se pudo copiar';
+    }
+    setTimeout(() => { btn.textContent = 'Copiar'; }, 1800);
+  });
 
   // ---------- 02 Base de observaciones (compartida) ----------
   const autorInput = $('obs-autor');
@@ -180,32 +285,76 @@
     }
   });
 
-  $('btn-registrar-obs').addEventListener('click', async () => {
-    const texto = $('obs-texto').value.trim();
+  // Si la IA detecta que ya existe una parecida, se pregunta antes de guardarla.
+  let pendienteRepetida = null;
+
+  function limpiarFormularioObs() {
+    $('obs-texto').value = '';
+    $('fn-obs-pdf').textContent = 'opcional — o pega el texto abajo';
+    $('dz-obs-pdf').classList.remove('filled');
+    $('in-obs-pdf').value = '';
+  }
+
+  function mostrarRepetida(data) {
+    const p = data.parecida || {};
+    $('aviso-repetida').innerHTML = `<div class="repetida">
+      <div class="repetida-title">Esta observación parece repetida</div>
+      <div class="repetida-why">${escapeHtml(data.motivo || 'Ya hay una muy parecida en la base.')}</div>
+      <div class="repetida-obs"><span>Ya registrada${p.registradoPor ? ` por ${escapeHtml(p.registradoPor)}` : ''}</span>
+        <b>${escapeHtml(p.campo || 'Campo')}</b> — ${escapeHtml(p.patron || p.resumen || '')}</div>
+      <div class="actions">
+        <button type="button" class="secondary" id="btn-repetida-descartar">No guardar</button>
+        <button type="button" class="secondary" id="btn-repetida-guardar">Guardar de todos modos</button>
+      </div>
+    </div>`;
+  }
+
+  async function registrarObservacion(body) {
     const errBox = $('error-obs');
     const loading = $('loading-obs');
     const btn = $('btn-registrar-obs');
     errBox.innerHTML = '';
+    btn.disabled = true;
+    loading.style.display = 'flex';
+    try {
+      await api('/observaciones', { method: 'POST', body: JSON.stringify(body) });
+      pendienteRepetida = null;
+      $('aviso-repetida').innerHTML = '';
+      limpiarFormularioObs();
+      await renderObservaciones();
+    } catch (e) {
+      if (e.status === 409 && e.data?.code === 'duplicate') {
+        pendienteRepetida = { ...body, extraida: e.data.extraida };
+        mostrarRepetida(e.data);
+      } else {
+        errBox.innerHTML = errorBox(`No se pudo registrar la observación: ${e.message}`);
+      }
+    } finally {
+      btn.disabled = false;
+      loading.style.display = 'none';
+    }
+  }
+
+  $('btn-registrar-obs').addEventListener('click', () => {
+    const texto = $('obs-texto').value.trim();
+    $('aviso-repetida').innerHTML = '';
+    pendienteRepetida = null;
     if (!texto) {
-      errBox.innerHTML = errorBox('Pega el texto de la observación o sube el PDF primero.');
+      $('error-obs').innerHTML = errorBox('Pega el texto de la observación o sube el PDF primero.');
       return;
     }
     const registradoPor = autorInput.value.trim();
     writeLocal(AUTHOR_KEY, registradoPor);
-    btn.disabled = true;
-    loading.style.display = 'flex';
-    try {
-      await api('/observaciones', { method: 'POST', body: JSON.stringify({ texto, registradoPor }) });
-      $('obs-texto').value = '';
-      $('fn-obs-pdf').textContent = 'opcional — o pega el texto abajo';
-      $('dz-obs-pdf').classList.remove('filled');
-      $('in-obs-pdf').value = '';
-      await renderObservaciones();
-    } catch (e) {
-      errBox.innerHTML = errorBox(`No se pudo registrar la observación: ${e.message}`);
-    } finally {
-      btn.disabled = false;
-      loading.style.display = 'none';
+    registrarObservacion({ texto, registradoPor });
+  });
+
+  $('aviso-repetida').addEventListener('click', (e) => {
+    if (e.target.id === 'btn-repetida-descartar') {
+      pendienteRepetida = null;
+      $('aviso-repetida').innerHTML = '';
+      limpiarFormularioObs();
+    } else if (e.target.id === 'btn-repetida-guardar' && pendienteRepetida) {
+      registrarObservacion({ ...pendienteRepetida, forzar: true });
     }
   });
 
