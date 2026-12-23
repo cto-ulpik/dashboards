@@ -437,3 +437,85 @@ select{
 }
 select:focus{outline:2px solid var(--verde); outline-offset:1px;}
 label.field-label .req{color:var(--naranja);}
+
+/* ---------- Resultado con semáforo ---------- */
+.veredicto-amarillo{
+  border-radius:2px;
+  padding:20px 22px;
+  margin-bottom:18px;
+  background:var(--duda-bg);
+  border:1px solid var(--duda-linea);
+}
+.veredicto-amarillo .vtitle{color:#8a6d00;}
+
+/* Cada cosa a corregir: qué está mal y el texto exacto que debe quedar. */
+.fix{
+  border-left:3px solid var(--alerta-linea);
+  border-top:1px solid var(--linea);
+  border-right:1px solid var(--linea);
+  border-bottom:1px solid var(--linea);
+  background:var(--blanco);
+  padding:14px 18px;
+  margin-bottom:12px;
+  border-radius:0 2px 2px 0;
+}
+.fix-head{
+  font-size:11px;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  font-weight:700;
+  color:var(--naranja);
+  margin-bottom:6px;
+}
+.fix-why{font-size:14.5px; line-height:1.5; margin-bottom:10px;}
+.fix-new span{
+  display:block;
+  font-size:10.5px;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  font-weight:700;
+  color:var(--morado);
+}
+.fix-new pre{
+  white-space:pre-wrap;
+  word-break:break-word;
+  font-family:inherit;
+  font-size:13.5px;
+  line-height:1.5;
+  background:var(--crema);
+  padding:10px 12px;
+  border-radius:2px;
+  margin:6px 0 8px;
+}
+.fix-new .btn-copy{padding:6px 14px; font-size:12.5px;}
+
+/* Lo dudoso, lo que está en regla y lo que no aplica: plegado. */
+.fold{
+  border:1px solid var(--linea);
+  background:var(--blanco);
+  border-radius:2px;
+  padding:10px 16px;
+  margin-bottom:10px;
+  font-size:13.5px;
+}
+.fold summary{cursor:pointer; font-weight:700; color:var(--tinta-suave);}
+.fold[open] summary{margin-bottom:6px;}
+.fold-row{padding:5px 0; line-height:1.5; border-top:1px solid var(--linea);}
+.fold-row:first-of-type{border-top:none;}
+.fold-ico{display:inline-block; width:1.5em;}
+
+/* Aviso de observación repetida. */
+.repetida{
+  margin-top:14px;
+  padding:14px 16px;
+  background:var(--duda-bg);
+  border:1px solid var(--duda-linea);
+  border-radius:2px;
+  font-size:13.5px;
+  line-height:1.5;
+}
+.repetida-title{font-weight:700; color:#8a6d00; margin-bottom:4px;}
+.repetida-why{margin-bottom:8px;}
+.repetida-obs{background:var(--blanco); border:1px solid var(--linea); padding:8px 10px; border-radius:2px; margin-bottom:10px;}
+.repetida-obs span{display:block; font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--tinta-suave);}
+.repetida .actions{display:flex; gap:8px; flex-wrap:wrap;}

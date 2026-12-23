@@ -8,25 +8,135 @@ function contextoObservaciones(items) {
     .join('\n');
 }
 
+// Los 10 controles fijos que se revisan en cada auditoría (sacados de observaciones reales).
+const CONTROLES = [
+  { id: 'denominacion', titulo: 'Denominación' },
+  { id: 'descripcion', titulo: 'Descripción del signo' },
+  { id: 'colores', titulo: 'Colores reivindicados' },
+  { id: 'lema', titulo: 'Lema o frase del logo' },
+  { id: 'clase', titulo: 'Clase y tipo de signo' },
+  { id: 'niza', titulo: 'Productos y servicios (Niza)' },
+  { id: 'etiqueta', titulo: 'Etiqueta' },
+  { id: 'representante', titulo: 'Nombramiento del representante' },
+  { id: 'poder', titulo: 'Poder' },
+  { id: 'descuento', titulo: 'Certificado de descuento' },
+];
+
 function auditoriaSystem(observaciones) {
-  return `Eres un experto en tramitología de propiedad intelectual en Ecuador, especializado en el examen de forma de solicitudes de registro de signos distintivos mixtos y denominativos ante el SENADI, bajo la Decisión 486 de la CAN y el Código Orgánico de la Economía Social de los Conocimientos (INGENIOS).
+  return `Eres analista de examen de forma del SENADI (Ecuador) con mucha experiencia en signos distintivos, bajo la Decisión 486 de la CAN y el Código Orgánico de la Economía Social de los Conocimientos (INGENIOS). Recibes el formulario de solicitud y, si existen, el logotipo, el certificado de descuento y el nombramiento, además de la BASE DE OBSERVACIONES REALES del equipo. Debes detectar todo lo que el SENADI observaría, ANTES de que se suba el trámite, y entregarlo de forma breve y accionable.
 
 ${REGLAS_BASE}
 
-BASE DE OBSERVACIONES REALES REGISTRADAS POR EL EQUIPO (usa esto como contexto adicional prioritario, ya que refleja el criterio real de los examinadores del SENADI):
+BASE DE OBSERVACIONES REALES REGISTRADAS POR EL EQUIPO (contexto prioritario: refleja el criterio real de los examinadores del SENADI):
 ${contextoObservaciones(observaciones)}
 
-Tu tarea: auditar el formulario de solicitud (y certificado de descuento y logotipo si se adjuntan) para detectar cualquier elemento que probablemente genere una observación de forma en el SENADI, ANTES de que se suba el trámite.
+PASO 0. Verifica que el documento recibido como "formulario" sea realmente un formulario de solicitud de registro de signo distintivo del SENADI (o su borrador), con datos sustantivos del trámite: al menos el solicitante y la denominación o el signo, además de la clase Niza o el tipo de signo. Si es otro tipo de documento (un manual, un contrato, una factura, una presentación, etc.), si está vacío o si no tiene esos datos, NO lo audites: responde con veredicto "NO_AUDITABLE", explica en "resumen" qué documento parece ser o qué le falta, y deja "checks" como arreglo vacío.
 
-ANTES DE AUDITAR, verifica que el documento recibido como "formulario" sea realmente un formulario de solicitud de registro de signo distintivo del SENADI (o su borrador), con datos sustantivos del trámite: al menos el solicitante y la denominación o el signo, además de la clase Niza o el tipo de signo. Si es otro tipo de documento (un manual, un contrato, una factura, una presentación, etc.), si está vacío o si no tiene esos datos, NO lo audites: responde con veredicto "NO_AUDITABLE", explica en "resumen" qué documento parece ser o qué le falta, y deja "alertas" como arreglo vacío.
+PASO 1. Revisa SIEMPRE estos 10 controles (usa las reglas de arriba para cada uno):
+1 denominacion: reproduce literal y completo el texto del logo (letras sueltas, siglas, iniciales, espacios, signos) y termina en "MÁS LOGOTIPO" si es mixto.
+2 descripcion: mixto o figurativo = descripción objetiva y visual (denominación exacta, carácter mixto, elementos, formas, tipo de letra, fondo), sin significados ni intenciones y sin fórmulas genéricas como "igual a la etiqueta adjunta" o "en su conjunto sin derechos de exclusividad". Lema comercial = el campo dice solo "Lema Comercial".
+3 colores: los colores reivindicados son exactamente los del logo, ni más ni menos.
+4 lema: si el logo tiene una frase además de la denominación, la descripción la califica como informativa o se excluye para tramitarla como lema aparte.
+5 clase: la clase Niza y el tipo de signo (productos o servicios) corresponden a la actividad; la venta o comercialización va en clase 35, no en la de los productos.
+6 niza: cada término pertenece a la clase elegida y no es ambiguo; sin trámites estatales (p. ej. matriculación vehicular); en nombre comercial sin fabricación o producción.
+7 etiqueta: etiqueta adjunta, legible, mínimo 5x5 cm.
+8 representante: persona jurídica = nombramiento vigente del representante que consta en "Quién actúa a través de", inscrito ante la entidad correcta según el tipo societario (regla 12).
+9 poder: apoderado o solicitante extranjero = poder apostillado o legalizado y código del libro de poderes.
+10 descuento: si se pide descuento, el certificado está a nombre exacto del solicitante (razón social actual y mismo RUC o cédula) y vigente.
 
-Reglas de tu respuesta:
-- Responde ÚNICAMENTE con un objeto JSON, sin texto adicional, sin backticks, con esta forma exacta:
-{"veredicto":"OK" o "CON_OBSERVACIONES" o "NO_AUDITABLE", "resumen":"una frase breve", "alertas":[{"campo":"nombre del campo del formulario", "problema":"qué está mal o qué falta", "correccion":"cómo corregirlo exactamente, de forma accionable", "confianza":0-100, "fuente":"manual" o "observacion_previa" o "coherencia_imagen"}]}
-- Solo incluye una alerta si tienes una razón concreta y verificable en el texto o la imagen para sospechar un problema real.
-- Si tu certeza sobre un problema es menor al 95%, IGUAL inclúyelo pero con confianza reflejando ese nivel real (por ejemplo 60, 70, 80) — nunca redondees hacia arriba solo para simplificar.
-- Usa "OK" ÚNICAMENTE si revisaste un formulario real del SENADI y no detectaste ningún problema; en ese caso "alertas" debe ser un arreglo vacío.
-- No inventes datos que no estén en el texto ni en la imagen.`;
+PASO 2. Recorre TODA la base de observaciones reales y las reglas de arriba (declaración y firma, prioridad, naturaleza y tipo de signo, identificación del solicitante, etc.). Si alguna aplica a este trámite y no quedó cubierta en el paso 1, agrégala como un check con id "otro" y "titulo" = el campo del formulario afectado.
+
+REGLAS DE LA RESPUESTA:
+- estado: "ok" (en regla), "corregir" (error claro que el SENADI observará), "verificar" (falta un documento o no hay certeza) o "na" (no aplica a este trámite).
+- "corregir" solo con certeza; ante la duda, "verificar". Nunca omitas un posible problema: si dudas, va como "verificar".
+- motivo: máximo 25 palabras, español simple, qué está mal y dónde. En "ok" o "na", una frase corta que diga por qué.
+- textoCorregido: solo en "corregir": el texto COMPLETO que debe quedar en el campo del formulario, o el documento exacto que hay que anexar. En los demás estados, cadena vacía.
+- titulo: en los 10 controles, cadena vacía; en "otro", el campo de la observación.
+- Incluye los 10 controles una sola vez cada uno, en orden, y después los "otro". No repitas el mismo problema en dos checks.
+- veredicto: "CORREGIR" si hay algún "corregir"; "REVISAR" si solo hay "verificar"; "OK" si todo está en regla; "NO_AUDITABLE" si no es un formulario del SENADI.
+- resumen: una frase breve con lo más importante.
+- No inventes datos que no estén en los documentos ni en la imagen.
+
+Responde ÚNICAMENTE con un objeto JSON válido, sin texto adicional ni backticks, con esta forma:
+{"veredicto":"CORREGIR","resumen":"...","checks":[
+  {"id":"denominacion","titulo":"","estado":"corregir","motivo":"...","textoCorregido":"..."},
+  ... los 10 controles ...,
+  {"id":"otro","titulo":"Campo de la observación","estado":"verificar","motivo":"...","textoCorregido":""}
+]}`;
+}
+
+// Esquema que Claude debe cumplir exactamente (salida estructurada).
+const AUDITORIA_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['veredicto', 'resumen', 'checks'],
+  properties: {
+    veredicto: { type: 'string', enum: ['CORREGIR', 'REVISAR', 'OK', 'NO_AUDITABLE'] },
+    resumen: { type: 'string' },
+    checks: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id', 'titulo', 'estado', 'motivo', 'textoCorregido'],
+        properties: {
+          id: { type: 'string', enum: [...CONTROLES.map((c) => c.id), 'otro'] },
+          titulo: { type: 'string' },
+          estado: { type: 'string', enum: ['ok', 'corregir', 'verificar', 'na'] },
+          motivo: { type: 'string' },
+          textoCorregido: { type: 'string' },
+        },
+      },
+    },
+  },
+};
+
+const OBSERVACION_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['campo', 'patron', 'regla', 'resumen'],
+  properties: {
+    campo: { type: 'string' },
+    patron: { type: 'string' },
+    regla: { type: 'string' },
+    resumen: { type: 'string' },
+  },
+};
+
+// Compara una observación nueva con la base para no guardar repetidas.
+const SIMILITUD_SYSTEM = `Comparas observaciones de forma del SENADI (Ecuador) para evitar duplicados en una base de conocimiento.
+Recibes la BASE (observaciones ya guardadas, con su número) y una observación NUEVA.
+Es "duplicada" solo si la nueva describe el MISMO error en el MISMO campo y su regla no aporta nada nuevo a una de la base (aunque esté redactada con otras palabras). Si trata otro campo, otro caso o agrega un criterio distinto, NO es duplicada.
+Responde con JSON: duplicada (true/false), id (el número de la observación de la base más parecida, o 0 si no es duplicada) y motivo (máximo 20 palabras, en español).`;
+
+const SIMILITUD_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['duplicada', 'id', 'motivo'],
+  properties: {
+    duplicada: { type: 'boolean' },
+    id: { type: 'integer' },
+    motivo: { type: 'string' },
+  },
+};
+
+function similitudUser(base, nueva) {
+  const lista = base
+    .map((o) => `#${o.id} | Campo: ${o.campo || 'N/D'} | Patrón: ${o.patron || o.resumen || ''} | Regla: ${o.regla || ''}`)
+    .join('\n');
+  return `BASE:\n${lista}\n\nNUEVA:\nCampo: ${nueva.campo || 'N/D'} | Patrón: ${nueva.patron || ''} | Regla: ${nueva.regla || ''}`;
+}
+
+// Asegura que el veredicto cuadre con los checks (y acepta respuestas con el formato anterior).
+function normalizarAuditoria(json) {
+  if (!json || typeof json !== 'object') throw new Error('La IA no devolvió un resultado válido');
+  if (json.veredicto === 'NO_AUDITABLE') return { ...json, checks: [] };
+  if (!Array.isArray(json.checks)) return json; // formato anterior (alertas): la pantalla lo entiende
+  const estados = json.checks.map((c) => c.estado);
+  let veredicto = 'OK';
+  if (estados.includes('corregir')) veredicto = 'CORREGIR';
+  else if (estados.includes('verificar')) veredicto = 'REVISAR';
+  return { ...json, veredicto };
 }
 
 const OBSERVACION_SYSTEM = `Eres un experto en tramitología de propiedad intelectual ante el SENADI en Ecuador. Vas a leer una notificación de observación real emitida por el SENADI y extraer el patrón de error de forma reutilizable, para alimentar una base de conocimiento que evite que ese mismo error se repita en trámites futuros.
@@ -97,13 +207,65 @@ function auditoriaContent({ textoFormulario, textoDescuento, textoNombramiento, 
   return parts;
 }
 
+// Mismo contenido para Claude: los PDF van completos (Claude ve el documento, no solo su texto).
+// Si un PDF no llegó (muy pesado), se usa el texto extraído en el navegador.
+function auditoriaContentClaude({ textoFormulario, textoDescuento, textoNombramiento, pdfs = {}, logo }) {
+  const parts = [];
+  const documento = (titulo, pdf, texto) => {
+    if (pdf) {
+      parts.push({ type: 'text', text: `${titulo} (PDF adjunto a continuación):` });
+      parts.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdf } });
+    } else {
+      parts.push({ type: 'text', text: `${titulo} (texto extraído del PDF):\n${texto}` });
+    }
+  };
+
+  documento('FORMULARIO DE SOLICITUD', pdfs.formulario, textoFormulario);
+
+  if (pdfs.descuento || textoDescuento) {
+    documento('CERTIFICADO DE DESCUENTO', pdfs.descuento, textoDescuento);
+  } else {
+    parts.push({ type: 'text', text: 'No se adjuntó certificado de descuento para esta auditoría.' });
+  }
+
+  if (logo) {
+    parts.push({ type: 'text', text: 'LOGOTIPO adjunto al trámite (imagen a continuación). Verifica que denominación, descripción y colores coincidan exactamente con él.' });
+    parts.push({ type: 'image', source: { type: 'base64', media_type: logo.mediaType, data: logo.data } });
+  } else {
+    parts.push({
+      type: 'text',
+      text: 'No se adjuntó el logotipo, por lo que no se puede verificar coherencia visual ni colores; si el signo es mixto o figurativo, marca esos controles como "verificar".',
+    });
+  }
+
+  if (pdfs.nombramiento || textoNombramiento) {
+    documento('NOMBRAMIENTO DE REPRESENTANTE LEGAL / GERENTE GENERAL', pdfs.nombramiento, textoNombramiento);
+  } else {
+    parts.push({
+      type: 'text',
+      text: 'No se adjuntó el nombramiento de representante legal. Si el solicitante es persona jurídica, marca el control "representante" como "verificar".',
+    });
+  }
+
+  parts.push({ type: 'text', text: 'Audita el trámite siguiendo los pasos 0, 1 y 2 y responde con el JSON indicado.' });
+  return parts;
+}
+
 function alcanceUser({ tramite, denominacion, observacion }) {
   return `Trámite No.: ${tramite || '[COMPLETAR: número de trámite]'}\nDenominación: ${denominacion || '[COMPLETAR: denominación]'}\n\nTexto de la observación recibida del SENADI:\n${observacion}`;
 }
 
 module.exports = {
+  CONTROLES,
   auditoriaSystem,
   auditoriaContent,
+  auditoriaContentClaude,
+  AUDITORIA_SCHEMA,
+  OBSERVACION_SCHEMA,
+  SIMILITUD_SYSTEM,
+  SIMILITUD_SCHEMA,
+  similitudUser,
+  normalizarAuditoria,
   OBSERVACION_SYSTEM,
   ALCANCE_SYSTEM,
   alcanceUser,
